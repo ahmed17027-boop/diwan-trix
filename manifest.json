@@ -4,7 +4,7 @@
   "description": "تطبيق مجاني لتسجيل نتائج تركس كمبلكس وبالطلبة مع حفظ النتائج بتاريخ اليوم ومزامنة فورية وإشعارات.",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "./index.html",
+  "start_url": "./index.html?room=FQYYM6",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",

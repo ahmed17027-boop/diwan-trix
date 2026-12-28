@@ -54,12 +54,13 @@
       }
     }
 
+    const DEFAULT_ROOM_CODE = 'FQYYM6';
     const urlRoom = params.get('room');
-    roomCode = (urlRoom || Store.getRoomCode() || S.generateRoomCode())
+    roomCode = (urlRoom || Store.getRoomCode() || DEFAULT_ROOM_CODE)
       .toUpperCase()
       .replace(/[^A-Z0-9]/g, '')
       .slice(0, 12);
-    if (!roomCode || roomCode.length < 4) roomCode = S.generateRoomCode();
+    if (!roomCode || roomCode.length < 4) roomCode = DEFAULT_ROOM_CODE;
     Store.saveRoomCode(roomCode);
 
     const savedMatch = Store.getCurrentMatch();
