@@ -89,9 +89,11 @@
     const cfg = Store.getSavedFirebaseConfig();
     Sync.connect(roomCode, cfg, {
       onState: handleRemoteState,
+      onRoundPatch: handleRemoteRoundPatch,
       onEvent: handleSyncEvent,
       onPresence: handlePresenceUpdate,
-      onStatus: handleSyncStatus
+      onStatus: handleSyncStatus,
+      getCurrentState: () => match
     });
     updateRoomCodeUI();
   }
@@ -99,7 +101,6 @@
   function handleRemoteState(remoteMatch, { remote }) {
     if (!remoteMatch) return;
     const normalized = S.normalizeMatch(remoteMatch);
-    // Avoid overwriting newer local state unnecessarily
     if (remote && (normalized.updatedAt || 0) >= (match.updatedAt || 0)) {
       match = normalized;
       Store.saveCurrentMatch(match);
@@ -109,6 +110,53 @@
       match = normalized;
       renderAll();
     }
+  }
+
+  function handleRemoteRoundPatch(patch, { remote }) {
+    if (!remote || !patch) return;
+    const meta = patch.meta || patch;
+    if (meta.id && match.id !== meta.id) {
+      // New match started on another device
+      match = S.createNewMatch({
+        mode: meta.mode,
+        playStyle: meta.playStyle,
+        players: meta.players,
+        teamNames: meta.teamNames,
+        dateKey: meta.dateKey
+      });
+      match.id = meta.id;
+    } else {
+      if (meta.players) match.players = meta.players;
+      if (meta.teamNames) match.teamNames = meta.teamNames;
+      if (meta.mode) match.mode = meta.mode;
+      if (meta.playStyle) match.playStyle = meta.playStyle;
+      if (meta.dateKey) match.dateKey = meta.dateKey;
+    }
+
+    if (Number.isInteger(meta.activeKingdom)) {
+      match.activeKingdom = meta.activeKingdom;
+    }
+
+    if (patch.deleteKey) {
+      delete match.rounds[patch.deleteKey];
+      if (match.lastRoundKey === patch.deleteKey) match.lastRoundKey = null;
+    }
+    if (patch.roundKey && patch.roundData) {
+      match.rounds[patch.roundKey] = patch.roundData;
+      match.lastRoundKey = patch.lastRoundKey || patch.roundKey;
+    }
+    match.updatedAt = meta.updatedAt || Date.now();
+    Store.saveCurrentMatch(match);
+
+    const totals = S.getMatchTotals(match);
+    if (totals.isComplete) {
+      Store.upsertHistoryEntry(match);
+      history = Store.getHistory();
+    }
+
+    renderLive();
+    renderSheet();
+    if (activeView === 'history') renderHistory();
   }
 
   function handleSyncEvent(ev, { remote }) {
@@ -132,7 +180,6 @@
       return;
     }
 
-    // Visual toast banner on ALL devices (sender gets confirmation, others get live alert!)
     showToast(ev.title, ev.body, ev.type === 'finish' ? '🏆' : ev.type === 'info' ? 'ℹ️' : '🃏');
     Sync.playChime(ev.type === 'finish' ? 'finish' : 'round');
 
@@ -164,26 +211,35 @@
     const banner = $('firebase-status-banner');
     const bannerText = $('firebase-status-text');
 
-    dot.className = 'sync-dot ' + (status.mode === 'firebase' ? (status.connected ? 'online' : 'offline') : 'local');
+    if (status.mode === 'firebase') {
+      dot.className = 'sync-dot ' + (status.connected ? 'online' : 'offline');
+    } else if (status.mode === 'free') {
+      dot.className = 'sync-dot ' + (status.connected ? 'online' : 'local');
+    } else {
+      dot.className = 'sync-dot local';
+    }
     txt.textContent = status.label;
 
     if (status.mode === 'firebase' && status.connected) {
       badge.className = 'remain-badge ok';
-      badge.textContent = 'متصل بالإنترنت ✓';
+      badge.textContent = 'متصل عبر Firebase ✓';
       banner.className = 'status-banner success';
-      bannerText.textContent = 'التطبيق مربوط بـ Firebase Spark المجاني! كل نتيجة تسجلها تصل لحظياً لكل الأجهزة في نفس الغرفة مع إشعار فوري.';
-    } else if (status.mode === 'firebase' && !status.connected) {
-      badge.className = 'remain-badge error';
+      bannerText.textContent = 'التطبيق مربوط بـ Firebase Spark المجاني! كل نتيجة تُحفظ سحابياً وتصل لحظياً لكل الهواتف في الغرفة.';
+    } else if (status.mode === 'free' && status.connected) {
+      badge.className = 'remain-badge ok';
+      badge.textContent = 'مزامنة مجانية نشطة ✓';
+      banner.className = 'status-banner success';
+      bannerText.textContent = 'جاهز بدون أي إعداد! شارك رابط الغرفة أو الكود مع أصدقائك وستصل كل نتيجة وإشعار فورياً لهواتفهم مجاناً 100%. (ربط Firebase بالأسفل اختياري فقط للتخزين السحابي الدائم).';
+    } else if (status.connected === false) {
+      badge.className = 'remain-badge';
       badge.textContent = 'يعيد الاتصال...';
       banner.className = 'status-banner warning';
-      bannerText.textContent = 'تحقق من الاتصال بالإنترنت أو صحة رابط databaseURL وقواعد database.rules.json في مشروع Firebase.';
+      bannerText.textContent = 'جارٍ الاتصال بخادم المزامنة المجاني... تأكد من اتصالك بالإنترنت.';
     } else {
       badge.className = 'remain-badge';
       badge.textContent = 'وضع محلي';
       banner.className = 'status-banner info';
-      bannerText.textContent = status.error
-        ? `تعذر الاتصال بـ Firebase (${status.error}). يعمل التطبيق الآن بوضع المزامنة المحلية.`
-        : 'التطبيق يعمل الآن بوضع المزامنة المحلية بين النوافذ. لربط هواتف مختلفة عبر الإنترنت مجاناً 100%، الصق إعدادات Firebase Spark بالأسفل أو داخل firebase-config.js.';
+      bannerText.textContent = 'يعمل التطبيق حالياً بوضع المزامنة المحلية بين النوافذ.';
     }
   }
 
@@ -1055,7 +1111,7 @@
     }
 
     const totals = S.getMatchTotals(match);
-    Sync.pushState(match);
+    Sync.pushState(match, { roundKey: key, roundData: match.rounds[key] });
 
     const scoreSummary = match.players.map((p, i) => `${p}: ${S.formatSigned(scores[i])}`).join(' | ');
     const actionWord = isExisting ? 'تم تعديل' : 'تم تسجيل';
@@ -1087,7 +1143,7 @@
     const info = S.CONTRACTS[contractType];
     delete match.rounds[key];
     if (match.lastRoundKey === key) match.lastRoundKey = null;
-    Sync.pushState(match);
+    Sync.pushState(match, { deleteKey: key });
     Sync.pushEvent(`تم حذف جولة ${info.name}`, `مملكة ${match.players[kingdomIdx]}`, 'info');
     closeModal('modal-round');
     editingRound = null;
@@ -1529,7 +1585,7 @@
       Store.saveFirebaseConfig(null);
       $('firebase-config-json').value = '';
       connectRoom();
-      showToast('تم التحويل للوضع المحلي', 'المزامنة السحابية متوقفة حالياً', 'ℹ️');
+      showToast('تم التحويل للمزامنة التلقائية المجانية', 'المزامنة عبر الإنترنت نشطة بدون أي إعداد', '✅');
     });
   }
 

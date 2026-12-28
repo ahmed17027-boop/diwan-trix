@@ -1,4 +1,4 @@
-const CACHE_NAME = 'diwan-trix-v1';
+const CACHE_NAME = 'diwan-trix-v2';
 const ASSETS = [
   './',
   './index.html',

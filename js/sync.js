@@ -1,27 +1,37 @@
 /**
  * ديوان التركس — محرك المزامنة الفورية المجانية والإشعارات
- * يدعم:
- * 1) Firebase Realtime Database (خطة Spark المجانية 100% بدون بطاقة ائتمان)
- * 2) مزامنة محلية فورية بين التبويبات (BroadcastChannel) تلقائياً قبل ربط Firebase
- * 3) إشعارات المتصفح/الهاتف + نغمة تنبيه + قناة ntfy.sh الاختيارية المجانية لشاشة القفل
+ * يعمل بـ 3 مستويات مجانية 100%:
+ * 1) Firebase Realtime Database (خطة Spark المجانية — عند إضافة الإعدادات)
+ * 2) مزامنة فورية مجانية عبر الإنترنت بدون أي إعداد أو حساب (ntfy.sh SSE)
+ * 3) مزامنة محلية بين تبويبات نفس الجهاز (BroadcastChannel) تلقائياً
  */
 window.TrixSync = (function () {
   let firebaseApp = null;
   let db = null;
   let currentRoom = null;
   let isFirebaseConnected = false;
-  let mode = 'local'; // 'firebase' | 'local'
+  let isFreeCloudConnected = false;
+  let mode = 'free'; // 'firebase' | 'free' | 'local'
   let roomRefs = [];
   let presenceRef = null;
   let bc = null;
+  let sse = null;
+  let sseReconnectTimer = null;
   let audioCtx = null;
   let seenEventIds = new Set();
+  let seenMsgIds = new Set();
+  let activePeers = {}; // deviceId -> { name, lastSeen }
+  let peerPruneTimer = null;
+
+  const FREE_TOPIC_PREFIX = 'diwan-trix-sync-v1-';
 
   let callbacks = {
     onState: () => {},
+    onRoundPatch: () => {},
     onEvent: () => {},
     onPresence: () => {},
-    onStatus: () => {}
+    onStatus: () => {},
+    getCurrentState: () => null
   };
 
   function getDeviceId() {
@@ -54,6 +64,10 @@ window.TrixSync = (function () {
     } catch {
       return null;
     }
+  }
+
+  function getFreeTopic(roomCode) {
+    return `${FREE_TOPIC_PREFIX}${String(roomCode || '').toLowerCase()}`;
   }
 
   function playChime(type = 'round') {
@@ -142,17 +156,210 @@ window.TrixSync = (function () {
       try { bc.close(); } catch {}
       bc = null;
     }
+    if (sse) {
+      try { sse.close(); } catch {}
+      sse = null;
+    }
+    if (sseReconnectTimer) {
+      clearTimeout(sseReconnectTimer);
+      sseReconnectTimer = null;
+    }
+    if (peerPruneTimer) {
+      clearInterval(peerPruneTimer);
+      peerPruneTimer = null;
+    }
+    activePeers = {};
   }
 
-  function initLocalChannel(roomCode) {
-    mode = 'local';
-    isFirebaseConnected = false;
-    callbacks.onStatus({
-      mode: 'local',
-      connected: true,
-      label: 'مزامنة محلية (نفس الجهاز)'
+  function emitPresenceList() {
+    const now = Date.now();
+    const list = [{ id: getDeviceId(), name: getDeviceLabel(), lastSeen: now, self: true }];
+    Object.entries(activePeers).forEach(([id, info]) => {
+      if (id === getDeviceId()) return;
+      if (now - (info.lastSeen || 0) < 5 * 60 * 1000) {
+        list.push({ id, name: info.name || `جهاز ${id.slice(-4).toUpperCase()}`, lastSeen: info.lastSeen, self: false });
+      } else {
+        delete activePeers[id];
+      }
     });
-    callbacks.onPresence([{ id: getDeviceId(), name: getDeviceLabel(), self: true }]);
+    callbacks.onPresence(list);
+  }
+
+  function touchPeer(id, name) {
+    if (!id || id === getDeviceId()) return;
+    activePeers[id] = { name: name || `جهاز ${id.slice(-4).toUpperCase()}`, lastSeen: Date.now() };
+    emitPresenceList();
+  }
+
+  function publishFreeCloud(envelope) {
+    if (mode !== 'free' || !currentRoom) return;
+    const raw = JSON.stringify(envelope);
+    const byteLen = typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(raw).length : raw.length * 2;
+    // Keep within ntfy.sh 4096-byte message limit safely
+    if (byteLen > 3800) {
+      return false;
+    }
+    // Using text/plain avoids CORS preflight OPTIONS request
+    fetch(`https://ntfy.sh/${encodeURIComponent(getFreeTopic(currentRoom))}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: raw
+    }).catch(() => {});
+    return true;
+  }
+
+  function handleEnvelope(msg) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.mid) {
+      if (seenMsgIds.has(msg.mid)) return;
+      seenMsgIds.add(msg.mid);
+      if (seenMsgIds.size > 300) {
+        seenMsgIds.delete(seenMsgIds.values().next().value);
+      }
+    }
+    if (msg.sender === getDeviceId()) return;
+
+    touchPeer(msg.sender, msg.senderName);
+
+    if (msg.kind === 'hello') {
+      // Reply with compact match metadata/state if we have rounds or newer state
+      const current = callbacks.getCurrentState ? callbacks.getCurrentState() : null;
+      if (current && Object.keys(current.rounds || {}).length > 0) {
+        sendCompactState(current, true);
+      } else {
+        publishFreeCloud({
+          kind: 'ack',
+          mid: `a_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          sender: getDeviceId(),
+          senderName: getDeviceLabel(),
+          ts: Date.now()
+        });
+      }
+      return;
+    }
+
+    if (msg.kind === 'state' && msg.data) {
+      callbacks.onState(msg.data, { remote: true });
+    } else if (msg.kind === 'round_patch' && msg.data) {
+      callbacks.onRoundPatch(msg.data, { remote: true });
+    } else if (msg.kind === 'meta' && msg.data) {
+      callbacks.onRoundPatch({ meta: msg.data }, { remote: true });
+    } else if (msg.kind === 'event' && msg.data) {
+      handleIncomingEvent(msg.data, true);
+    }
+  }
+
+  function sendCompactState(matchState, skipIfTooLarge = false) {
+    if (!matchState) return;
+    const msg = {
+      kind: 'state',
+      mid: `s_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      sender: getDeviceId(),
+      senderName: getDeviceLabel(),
+      ts: Date.now(),
+      data: matchState
+    };
+    const sent = publishFreeCloud(msg);
+    if (!sent && !skipIfTooLarge) {
+      // Send lightweight metadata patch if full match exceeds 3.8KB
+      publishFreeCloud({
+        kind: 'meta',
+        mid: `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        sender: getDeviceId(),
+        senderName: getDeviceLabel(),
+        ts: Date.now(),
+        data: {
+          id: matchState.id,
+          mode: matchState.mode,
+          playStyle: matchState.playStyle,
+          players: matchState.players,
+          teamNames: matchState.teamNames,
+          dateKey: matchState.dateKey,
+          activeKingdom: matchState.activeKingdom,
+          updatedAt: matchState.updatedAt || Date.now()
+        }
+      });
+    }
+  }
+
+  function openFreeCloudSSE(roomCode) {
+    if (!('EventSource' in window)) {
+      callbacks.onStatus({
+        mode: 'local',
+        connected: true,
+        label: 'مزامنة محلية'
+      });
+      return;
+    }
+
+    const topic = getFreeTopic(roomCode);
+    // since=30m pulls recent rounds when a friend joins late!
+    const url = `https://ntfy.sh/${encodeURIComponent(topic)}/sse?since=30m`;
+
+    try {
+      sse = new EventSource(url);
+      sse.onopen = () => {
+        isFreeCloudConnected = true;
+        callbacks.onStatus({
+          mode: 'free',
+          connected: true,
+          label: 'متصل بالإنترنت (مجاني)'
+        });
+        // Announce presence so existing devices in this room share their latest state
+        publishFreeCloud({
+          kind: 'hello',
+          mid: `h_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          sender: getDeviceId(),
+          senderName: getDeviceLabel(),
+          ts: Date.now()
+        });
+      };
+
+      sse.onmessage = (evt) => {
+        try {
+          const outer = JSON.parse(evt.data);
+          if (!outer || outer.event !== 'message' || !outer.message) return;
+          const inner = JSON.parse(outer.message);
+          // Mark older buffered messages (> 15s old) as historical so they don't spam toasts on load
+          const msgAgeMs = Date.now() - ((outer.time || 0) * 1000);
+          if (inner && inner.kind === 'event' && inner.data && msgAgeMs > 15000) {
+            inner.data.historical = true;
+          }
+          handleEnvelope(inner);
+        } catch {
+          // ignore non-JSON messages
+        }
+      };
+
+      sse.onerror = () => {
+        isFreeCloudConnected = false;
+        callbacks.onStatus({
+          mode: 'free',
+          connected: false,
+          label: 'جارٍ إعادة الاتصال...'
+        });
+      };
+    } catch {
+      isFreeCloudConnected = false;
+      callbacks.onStatus({
+        mode: 'local',
+        connected: true,
+        label: 'مزامنة محلية'
+      });
+    }
+  }
+
+  function initFreeAndLocalChannel(roomCode) {
+    mode = 'free';
+    isFirebaseConnected = false;
+    isFreeCloudConnected = false;
+
+    callbacks.onStatus({
+      mode: 'free',
+      connected: false,
+      label: 'جارٍ الاتصال المجاني...'
+    });
+    emitPresenceList();
 
     if ('BroadcastChannel' in window) {
       bc = new BroadcastChannel(`diwan_trix_room_${roomCode}`);
@@ -166,15 +373,17 @@ window.TrixSync = (function () {
         }
       };
     }
+
+    openFreeCloudSSE(roomCode);
+    peerPruneTimer = setInterval(emitPresenceList, 30000);
   }
 
   function handleIncomingEvent(ev, isRemote) {
     if (!ev || !ev.id) return;
     if (seenEventIds.has(ev.id)) return;
     seenEventIds.add(ev.id);
-    if (seenEventIds.size > 200) {
-      const first = seenEventIds.values().next().value;
-      seenEventIds.delete(first);
+    if (seenEventIds.size > 250) {
+      seenEventIds.delete(seenEventIds.values().next().value);
     }
     callbacks.onEvent(ev, { remote: isRemote });
   }
@@ -191,8 +400,8 @@ window.TrixSync = (function () {
       window.firebase.database;
 
     if (!hasFirebase) {
-      initLocalChannel(currentRoom);
-      return { mode: 'local', roomCode: currentRoom };
+      initFreeAndLocalChannel(currentRoom);
+      return { mode: 'free', roomCode: currentRoom };
     }
 
     try {
@@ -217,7 +426,6 @@ window.TrixSync = (function () {
         label: 'جارٍ الاتصال بـ Firebase...'
       });
 
-      // Connection state listener
       const connectedRef = db.ref('.info/connected');
       connectedRef.on('value', (snap) => {
         isFirebaseConnected = !!snap.val();
@@ -225,8 +433,8 @@ window.TrixSync = (function () {
           mode: 'firebase',
           connected: isFirebaseConnected,
           label: isFirebaseConnected
-            ? 'متصل بالإنترنت (Firebase مجاني)'
-            : 'انقطع الاتصال — يعيد المحاولة'
+            ? 'متصل (Firebase مجاني)'
+            : 'يعيد الاتصال...'
         });
         if (isFirebaseConnected) {
           registerPresence();
@@ -234,7 +442,6 @@ window.TrixSync = (function () {
       });
       roomRefs.push(connectedRef);
 
-      // Room state listener
       const stateRef = db.ref(`rooms/${currentRoom}/state`);
       stateRef.on('value', (snap) => {
         const val = snap.val();
@@ -244,7 +451,6 @@ window.TrixSync = (function () {
       });
       roomRefs.push(stateRef);
 
-      // Events listener (only react to new events after initial snapshot timestamp)
       const joinedAt = Date.now() - 2000;
       const eventsRef = db.ref(`rooms/${currentRoom}/events`).limitToLast(25);
       eventsRef.on('child_added', (snap) => {
@@ -261,7 +467,6 @@ window.TrixSync = (function () {
       });
       roomRefs.push(eventsRef);
 
-      // Presence listener
       const presListRef = db.ref(`rooms/${currentRoom}/presence`);
       presListRef.on('value', (snap) => {
         const data = snap.val() || {};
@@ -277,31 +482,35 @@ window.TrixSync = (function () {
 
       return { mode: 'firebase', roomCode: currentRoom };
     } catch (err) {
-      console.warn('Firebase init failed, falling back to local mode:', err);
-      initLocalChannel(currentRoom);
-      callbacks.onStatus({
-        mode: 'local',
-        connected: true,
-        label: 'تعذر اتصال Firebase — يعمل محلياً',
-        error: err.message
-      });
-      return { mode: 'local', roomCode: currentRoom, error: err.message };
+      console.warn('Firebase init failed, using free instant sync:', err);
+      initFreeAndLocalChannel(currentRoom);
+      return { mode: 'free', roomCode: currentRoom, error: err.message };
     }
   }
 
   function registerPresence() {
-    if (mode !== 'firebase' || !db || !currentRoom) return;
-    try {
-      presenceRef = db.ref(`rooms/${currentRoom}/presence/${getDeviceId()}`);
-      presenceRef.onDisconnect().remove();
-      presenceRef.set({
-        name: getDeviceLabel(),
-        lastSeen: Date.now()
+    if (mode === 'firebase' && db && currentRoom) {
+      try {
+        presenceRef = db.ref(`rooms/${currentRoom}/presence/${getDeviceId()}`);
+        presenceRef.onDisconnect().remove();
+        presenceRef.set({
+          name: getDeviceLabel(),
+          lastSeen: Date.now()
+        });
+      } catch {}
+    } else if (mode === 'free') {
+      publishFreeCloud({
+        kind: 'hello',
+        mid: `h_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        sender: getDeviceId(),
+        senderName: getDeviceLabel(),
+        ts: Date.now()
       });
-    } catch {}
+      emitPresenceList();
+    }
   }
 
-  function pushState(matchState) {
+  function pushState(matchState, roundPatch = null) {
     const payload = {
       ...matchState,
       updatedAt: Date.now(),
@@ -313,10 +522,40 @@ window.TrixSync = (function () {
       db.ref(`rooms/${currentRoom}/state`).set(payload).catch((err) => {
         console.warn('Firebase pushState error:', err);
       });
-    } else if (bc) {
+      return;
+    }
+
+    if (bc) {
       try {
         bc.postMessage({ type: 'state', sender: getDeviceId(), payload });
       } catch {}
+    }
+
+    if (mode === 'free') {
+      // If a single round was added/edited/deleted, always send a tiny patch so it works for large matches too
+      if (roundPatch) {
+        publishFreeCloud({
+          kind: 'round_patch',
+          mid: `r_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          sender: getDeviceId(),
+          senderName: getDeviceLabel(),
+          ts: Date.now(),
+          data: {
+            matchId: payload.id,
+            mode: payload.mode,
+            playStyle: payload.playStyle,
+            players: payload.players,
+            teamNames: payload.teamNames,
+            dateKey: payload.dateKey,
+            activeKingdom: payload.activeKingdom,
+            lastRoundKey: payload.lastRoundKey,
+            updatedAt: payload.updatedAt,
+            ...roundPatch
+          }
+        });
+      } else {
+        sendCompactState(payload);
+      }
     }
   }
 
@@ -331,18 +570,28 @@ window.TrixSync = (function () {
       ts: Date.now()
     };
 
-    // Show immediately locally
     handleIncomingEvent(ev, false);
 
     if (mode === 'firebase' && db && currentRoom) {
       db.ref(`rooms/${currentRoom}/events/${ev.id}`).set(ev).catch(() => {});
-    } else if (bc) {
-      try {
-        bc.postMessage({ type: 'event', sender: getDeviceId(), payload: ev });
-      } catch {}
+    } else {
+      if (bc) {
+        try {
+          bc.postMessage({ type: 'event', sender: getDeviceId(), payload: ev });
+        } catch {}
+      }
+      if (mode === 'free') {
+        publishFreeCloud({
+          kind: 'event',
+          mid: `e_${ev.id}`,
+          sender: getDeviceId(),
+          senderName: getDeviceLabel(),
+          ts: ev.ts,
+          data: ev
+        });
+      }
     }
 
-    // Optional free lockscreen push via ntfy.sh
     sendNtfyPush(title, body);
   }
 
@@ -371,6 +620,6 @@ window.TrixSync = (function () {
     getDeviceId,
     getDeviceLabel,
     getMode: () => mode,
-    isConnected: () => isFirebaseConnected || mode === 'local'
+    isConnected: () => isFirebaseConnected || isFreeCloudConnected
   };
 })();

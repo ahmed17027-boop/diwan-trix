@@ -326,40 +326,37 @@
         </div>
       </div>
 
-      <!-- Free Firebase Realtime Database Card -->
+      <!-- Free Internet Sync Card -->
       <div class="surface-card">
         <div class="section-header">
           <div>
-            <h2 class="section-title">الربط السحابي المجاني عبر الإنترنت (Firebase Spark — مجاني 100%)</h2>
-            <p class="section-subtitle">بدون بطاقة ائتمان — اربط التطبيق بـ Firebase للمزامنة الحية بين هواتف اللاعبين في أي مكان</p>
+            <h2 class="section-title">المزامنة المجانية عبر الإنترنت (بدون أي إعداد!)</h2>
+            <p class="section-subtitle">مجانية 100% بدون حساب أو بطاقة — شارك رابط الغرفة أو الكود فقط</p>
           </div>
-          <span class="remain-badge ok" id="firebase-status-badge">وضع محلي</span>
+          <span class="remain-badge ok" id="firebase-status-badge">مزامنة مجانية نشطة</span>
         </div>
 
-        <div id="firebase-status-banner" class="status-banner info">
-          <span>ℹ️</span>
-          <span id="firebase-status-text">التطبيق يعمل الآن بوضع المزامنة المحلية بين النوافذ. لربط هواتف مختلفة عبر الإنترنت مجاناً، الصق إعدادات Firebase Spark المجانية بالأسفل أو أضفها مرة واحدة داخل ملف firebase-config.js عند الرفع على GitHub Pages.</span>
+        <div id="firebase-status-banner" class="status-banner success">
+          <span>✅</span>
+          <span id="firebase-status-text">التطبيق جاهز للمزامنة الفورية بين الهواتف مجاناً بدون أي خطوات! أرسل رابط الغرفة أو أدخل نفس الكود على الجهاز الآخر وستصل كل نتيجة وإشعار فورياً.</span>
         </div>
 
-        <div class="form-group">
-          <label class="form-label" for="firebase-config-json">إعدادات Firebase (الصق كائن firebaseConfig بصيغة JSON)</label>
-          <textarea id="firebase-config-json" class="textarea" placeholder='{
-  "apiKey": "AIzaSy...",
-  "authDomain": "your-app.firebaseapp.com",
-  "databaseURL": "https://your-app-default-rtdb.firebaseio.com",
-  "projectId": "your-app",
-  "storageBucket": "your-app.appspot.com",
-  "messagingSenderId": "123456789",
-  "appId": "1:123456789:web:abcdef"
-}'></textarea>
-          <p class="form-hint">يمكنك أيضاً مشاركة رابط الدعوة بعد الربط، وسيرتبط أصدقاؤك تلقائياً بنفس قاعدة البيانات بدون أي إعداد على هواتفهم!</p>
-        </div>
+        <details class="optional-details">
+          <summary>⚙️ خيار متقدم (اختياري): ربط قاعدة بيانات Firebase Spark للتخزين السحابي الدائم</summary>
+          <div style="margin-top: 12px;">
+            <div class="form-group">
+              <label class="form-label" for="firebase-config-json">إعدادات Firebase (اختياري — الصق كائن firebaseConfig الحقيقي من موقع Firebase)</label>
+              <textarea id="firebase-config-json" class="textarea" placeholder='الصق هنا الإعدادات الحقيقية من Firebase Console (وليس هذا النص التوضيحي)'></textarea>
+              <p class="form-hint">لا تحتاج لملء هذا الحقل لكي تعمل المزامنة؛ فقط إذا كنت تريد قاعدة بيانات خاصة دائمة على حسابك في Google Firebase Spark المجاني.</p>
+            </div>
 
-        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top: 12px;">
-          <button class="btn btn-primary btn-sm" id="btn-save-firebase">حفظ والاتصال الآن</button>
-          <button class="btn btn-secondary btn-sm" id="btn-copy-invite-with-cfg">نسخ رابط دعوة شامل الإعداد</button>
-          <button class="btn btn-danger btn-sm" id="btn-reset-firebase">العودة للوضع المحلي</button>
-        </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top: 12px;">
+              <button class="btn btn-primary btn-sm" id="btn-save-firebase">حفظ والاتصال بـ Firebase</button>
+              <button class="btn btn-secondary btn-sm" id="btn-copy-invite-with-cfg">نسخ رابط دعوة شامل الإعداد</button>
+              <button class="btn btn-danger btn-sm" id="btn-reset-firebase">العودة للمزامنة التلقائية</button>
+            </div>
+          </div>
+        </details>
       </div>
     </section>
 
