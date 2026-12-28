@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>ديوان التركس — حاسبة نتائج كمبلكس وبالطلبة ومزامنة مباشرة</title>
+  <meta name="description" content="تطبيق مجاني لتسجيل وحساب نتائج لعبة تركس كمبلكس وتركس بالطلبة (فردي وشراكة) مع التدبيل وحفظ الأرشيف بتاريخ اليوم والمزامنة الفورية والإشعارات عبر الأجهزة.">
+  <meta name="theme-color" content="#14533c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ديوان التركس">
+
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <!-- Toast Notifications Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="assets/icon-192.png" alt="أيقونة ديوان التركس" class="brand-logo" width="40" height="40">
+        <div class="brand-text">
+          <span class="brand-title">ديوان التركس</span>
+          <span class="brand-sub">
+            <span id="header-sync-dot" class="sync-dot local"></span>
+            <span id="header-sync-text">مزامنة محلية</span>
+          </span>
+        </div>
+      </div>
+
+      <nav class="desktop-nav" aria-label="التنقل الرئيسي">
+        <button class="nav-pill active" data-view="live" id="nav-desktop-live">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M9 20V10"/></svg>
+          <span>الطاولة</span>
+        </button>
+        <button class="nav-pill" data-view="sheet" id="nav-desktop-sheet">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+          <span>ورقة النتائج</span>
+        </button>
+        <button class="nav-pill" data-view="history" id="nav-desktop-history">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+          <span>الأرشيف</span>
+        </button>
+        <button class="nav-pill" data-view="settings" id="nav-desktop-settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>المزامنة</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button class="room-chip" id="header-room-btn" title="مشاركة كود الغرفة">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span class="room-chip-code" id="header-room-code">------</span>
+        </button>
+
+        <button class="icon-btn" id="btn-open-notifications" aria-label="الإشعارات" title="سجل الإشعارات">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span id="notif-badge" class="badge-count hidden">0</span>
+        </button>
+
+        <button class="icon-btn" id="btn-toggle-theme" aria-label="تبديل المظهر" title="تبديل الوضع الداكن/الفاتح">
+          <svg id="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg id="theme-icon-sun" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Views -->
+  <main class="main-content">
+
+    <!-- VIEW 1: LIVE MATCH -->
+    <section id="view-live" class="view-panel active">
+      <div class="match-hero">
+        <div class="match-hero-top">
+          <div>
+            <div class="match-meta-row">
+              <span class="hero-tag brass" id="hero-mode-badge">تركس كمبلكس</span>
+              <span class="hero-tag" id="hero-playstyle-badge">فردي (4 لاعبين)</span>
+              <span class="hero-tag" id="hero-date-badge">اليوم</span>
+              <span class="hero-tag" id="hero-devices-badge">1 جهاز</span>
+            </div>
+            <h1 class="match-hero-title" id="hero-title">مملكة اللاعب الأول</h1>
+            <p class="match-hero-sub" id="hero-subtitle">اضغط على إحدى الطلبات بالأسفل لتسجيل النتيجة ومشاركتها مع الجميع</p>
+          </div>
+          <div class="hero-cta-group">
+            <button class="btn btn-brass" id="btn-quick-record">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              <span>تسجيل جولة</span>
+            </button>
+            <button class="btn btn-ghost-light btn-sm" id="btn-new-match">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+              <span>مباراة جديدة</span>
+            </button>
+          </div>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-track">
+            <div id="hero-progress-fill" class="progress-fill" style="width: 0%;"></div>
+          </div>
+          <span class="progress-label num" id="hero-progress-label">0 / 8</span>
+        </div>
+      </div>
+
+      <!-- Complete Match Banner -->
+      <div id="match-finished-banner" class="surface-card hidden" style="border-color: var(--border-brass); background: linear-gradient(145deg, var(--accent-brass-soft), var(--bg-surface));">
+        <div class="section-header" style="margin-bottom: 10px;">
+          <div>
+            <h2 class="section-title">🏆 انتهت المباراة!</h2>
+            <p class="section-subtitle" id="finished-winner-text">الفائز: —</p>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button class="btn btn-primary btn-sm" id="btn-save-archive">حفظ في الأرشيف بتاريخ اليوم</button>
+            <button class="btn btn-secondary btn-sm" id="btn-share-current">مشاركة النتيجة</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Player / Team Scorecards -->
+      <div id="scorecards-container" class="scorecards-grid"></div>
+
+      <!-- Kingdom Selector & Contracts -->
+      <div class="surface-card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">الممالك والطلبات</h2>
+            <p class="section-subtitle">اختر المملكة ثم الطلبة لتسجيل أو تعديل النقاط</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="btn-edit-players">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            <span>تعديل الأسماء</span>
+          </button>
+        </div>
+        <div id="kingdom-tabs" class="kingdom-tabs"></div>
+        <div id="contracts-grid" class="contracts-grid"></div>
+      </div>
+
+      <!-- Recent Rounds Feed -->
+      <div class="surface-card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">آخر الجولات المسجّلة</h2>
+            <p class="section-subtitle" id="recent-rounds-sub">تظهر فوراً على جميع الأجهزة المتصلة</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" id="btn-copy-summary">نسخ ملخص النتيجة</button>
+            <button class="btn btn-secondary btn-sm" id="btn-save-archive-quick">حفظ اليوم</button>
+          </div>
+        </div>
+        <div id="recent-rounds-list"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: FULL SCORESHEET MATRIX -->
+    <section id="view-sheet" class="view-panel">
+      <div class="surface-card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">ورقة النتائج الكاملة</h2>
+            <p class="section-subtitle">اضغط على أي صف لتعديل الجولة أو حذفها — يتم إعادة الحساب تلقائياً</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" id="btn-sheet-save-archive">حفظ في الأرشيف</button>
+            <button class="btn btn-secondary btn-sm" id="btn-sheet-share">مشاركة واتساب</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="sheet-table" id="full-sheet-table">
+            <thead></thead>
+            <tbody></tbody>
+            <tfoot></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: HISTORY ARCHIVE & STATS -->
+    <section id="view-history" class="view-panel">
+      <div class="surface-card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">إحصائيات اللاعبين التراكمية</h2>
+            <p class="section-subtitle">ملخص الأداء من جميع المباريات المحفوظة</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" id="btn-export-csv">تصدير CSV</button>
+            <button class="btn btn-secondary btn-sm" id="btn-export-json">نسخة احتياطية</button>
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+              <span>استيراد</span>
+              <input type="file" id="import-json-input" accept="application/json" class="hidden">
+            </label>
+          </div>
+        </div>
+        <div id="all-time-stats" class="stats-grid"></div>
+      </div>
+
+      <div class="surface-card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">أرشيف المباريات حسب التاريخ</h2>
+            <p class="section-subtitle">ابحث باسم اللاعب أو صفّ النتائج بتاريخ اليوم أو أي يوم آخر</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="btn-filter-today">مباريات اليوم فقط</button>
+        </div>
+        <div class="filter-bar">
+          <input type="search" id="history-search" class="input" placeholder="ابحث باسم لاعب أو نوع اللعبة...">
+          <input type="date" id="history-date-filter" class="input" style="max-width: 190px;">
+          <button class="btn btn-secondary btn-sm" id="btn-clear-filters">مسح</button>
+        </div>
+        <div id="history-list"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: SYNC, ROOM, NOTIFICATIONS & FIREBASE SETTINGS -->
+    <section id="view-settings" class="view-panel">
+      <div class="settings-grid">
+        <!-- Room & Sharing Card -->
+        <div class="surface-card">
+          <h2 class="section-title" style="margin-bottom: 6px;">غرفة اللعب والمشاركة</h2>
+          <p class="section-subtitle" style="margin-bottom: 12px;">كل من يفتح رابط الغرفة أو يدخل الكود يرى نفس النتيجة ويصله إشعار فوري</p>
+
+          <div class="room-code-display">
+            <div>
+              <div style="font-size:0.74rem; color:var(--ink-muted); font-weight:700;">كود الغرفة الحالية</div>
+              <div class="room-code-big" id="settings-room-code">------</div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <button class="btn btn-primary btn-sm" id="btn-copy-invite-link">نسخ رابط الدعوة</button>
+              <button class="btn btn-secondary btn-sm" id="btn-create-new-room">غرفة جديدة</button>
+            </div>
+          </div>
+
+          <div id="qr-container" class="qr-wrap"></div>
+
+          <div class="form-group" style="margin-top: 12px;">
+            <label class="form-label" for="join-room-input">الانضمام إلى غرفة أخرى</label>
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="join-room-input" class="input" placeholder="مثال: TRX482" style="text-transform:uppercase; font-family:var(--font-mono); letter-spacing:0.1em; direction:ltr;">
+              <button class="btn btn-secondary" id="btn-join-room">انضمام</button>
+            </div>
+          </div>
+
+          <div style="margin-top: 14px;">
+            <div class="form-label">الأجهزة المتصلة الآن (<span id="presence-count">1</span>)</div>
+            <div id="presence-list" class="presence-pills"></div>
+          </div>
+
+          <div class="form-group" style="margin-top: 14px;">
+            <label class="form-label" for="device-name-input">اسمك على هذا الجهاز (يظهر في الإشعارات)</label>
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="device-name-input" class="input" placeholder="مثال: أحمد">
+              <button class="btn btn-secondary" id="btn-save-device-name">حفظ</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Notifications & Preferences Card -->
+        <div class="surface-card">
+          <h2 class="section-title" style="margin-bottom: 6px;">الإشعارات وتفضيلات اللعب</h2>
+          <p class="section-subtitle" style="margin-bottom: 12px;">تنبيهات لحظية عند تسجيل أي جولة أو انتهاء مباراة</p>
+
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-title">إشعارات المتصفح / الهاتف</div>
+              <div class="toggle-desc" id="notif-permission-status">اضغط لتفعيل إشعارات الشاشة المجانية</div>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btn-request-notif">تفعيل</button>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-title">صوت التنبيه عند وصول نتيجة</div>
+              <div class="toggle-desc">نغمة خفيفة عند تسجيل جولة من أي جهاز</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggle-sound" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-title">المظهر الداكن (طاولة ليلية)</div>
+              <div class="toggle-desc">مريح للعين أثناء السهرات</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggle-dark-mode">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-title">قاعدة تدبيل الكرت على صاحبه</div>
+              <div class="toggle-desc">قياسي (جواكر): -150 + 75 = -75 | قاسي: -150 فقط</div>
+            </div>
+            <select id="select-self-double" class="select" style="width:auto; min-width:130px; padding:6px 10px;">
+              <option value="standard">قياسي (-75)</option>
+              <option value="harsh">قاسي (-150)</option>
+            </select>
+          </div>
+
+          <div style="margin-top: 14px; display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" id="btn-test-notif">تجربة إشعار الآن</button>
+          </div>
+
+          <!-- Optional Free ntfy.sh Lockscreen Push -->
+          <div style="margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--border-subtle);">
+            <div class="form-label">إشعارات مجانية حتى والتطبيق مغلق (اختياري عبر ntfy.sh)</div>
+            <p class="form-hint" style="margin-bottom: 8px;">مجاني 100% بدون حساب — اكتب اسم قناة سري مثل <span class="num">diwan-trix-ali99</span> لكي يستقبل كل لاعب يشترك فيها عبر تطبيق ntfy إشعار النتيجة على شاشة القفل.</p>
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="ntfy-topic-input" class="input" placeholder="مثال: diwan-trix-9942" style="direction:ltr; font-family:var(--font-mono);">
+              <button class="btn btn-secondary btn-sm" id="btn-save-ntfy">حفظ</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Free Firebase Realtime Database Card -->
+      <div class="surface-card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">الربط السحابي المجاني عبر الإنترنت (Firebase Spark — مجاني 100%)</h2>
+            <p class="section-subtitle">بدون بطاقة ائتمان — اربط التطبيق بـ Firebase للمزامنة الحية بين هواتف اللاعبين في أي مكان</p>
+          </div>
+          <span class="remain-badge ok" id="firebase-status-badge">وضع محلي</span>
+        </div>
+
+        <div id="firebase-status-banner" class="status-banner info">
+          <span>ℹ️</span>
+          <span id="firebase-status-text">التطبيق يعمل الآن بوضع المزامنة المحلية بين النوافذ. لربط هواتف مختلفة عبر الإنترنت مجاناً، الصق إعدادات Firebase Spark المجانية بالأسفل أو أضفها مرة واحدة داخل ملف firebase-config.js عند الرفع على GitHub Pages.</span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="firebase-config-json">إعدادات Firebase (الصق كائن firebaseConfig بصيغة JSON)</label>
+          <textarea id="firebase-config-json" class="textarea" placeholder='{
+  "apiKey": "AIzaSy...",
+  "authDomain": "your-app.firebaseapp.com",
+  "databaseURL": "https://your-app-default-rtdb.firebaseio.com",
+  "projectId": "your-app",
+  "storageBucket": "your-app.appspot.com",
+  "messagingSenderId": "123456789",
+  "appId": "1:123456789:web:abcdef"
+}'></textarea>
+          <p class="form-hint">يمكنك أيضاً مشاركة رابط الدعوة بعد الربط، وسيرتبط أصدقاؤك تلقائياً بنفس قاعدة البيانات بدون أي إعداد على هواتفهم!</p>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top: 12px;">
+          <button class="btn btn-primary btn-sm" id="btn-save-firebase">حفظ والاتصال الآن</button>
+          <button class="btn btn-secondary btn-sm" id="btn-copy-invite-with-cfg">نسخ رابط دعوة شامل الإعداد</button>
+          <button class="btn btn-danger btn-sm" id="btn-reset-firebase">العودة للوضع المحلي</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="bottom-nav" aria-label="التنقل السفلي">
+    <button class="bnav-item active" data-view="live" id="nav-mob-live">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M9 20V10"/></svg>
+      <span>الطاولة</span>
+    </button>
+    <button class="bnav-item" data-view="sheet" id="nav-mob-sheet">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+      <span>الورقة</span>
+    </button>
+    <button class="bnav-item" data-view="history" id="nav-mob-history">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+      <span>الأرشيف</span>
+    </button>
+    <button class="bnav-item" data-view="settings" id="nav-mob-settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>المزامنة</span>
+    </button>
+  </nav>
+
+  <!-- MODAL 1: NEW MATCH / EDIT PLAYERS -->
+  <div id="modal-match-setup" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="setup-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title" id="setup-modal-title">إعداد مباراة جديدة</h2>
+        <button class="icon-btn" data-close-modal="modal-match-setup" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="setup-mode-section" class="form-group" style="margin-bottom: 14px;">
+          <label class="form-label">نظام اللعب</label>
+          <div class="segmented">
+            <button type="button" class="seg-btn active" data-mode="complex">
+              <span class="seg-btn-title">تركس كمبلكس</span>
+              <span class="seg-btn-desc">طلبتان لكل مملكة (كمبلكس + تركس)</span>
+            </button>
+            <button type="button" class="seg-btn" data-mode="classic">
+              <span class="seg-btn-title">تركس بالطلبة</span>
+              <span class="seg-btn-desc">5 طلبات منفصلة لكل مملكة</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="setup-playstyle-section" class="form-group" style="margin-bottom: 14px;">
+          <label class="form-label">نوع التنافس</label>
+          <div class="segmented">
+            <button type="button" class="seg-btn active" data-playstyle="individual">
+              <span class="seg-btn-title">فردي (4 لاعبين)</span>
+              <span class="seg-btn-desc">كل لاعب يحسب لنفسه</span>
+            </button>
+            <button type="button" class="seg-btn" data-playstyle="partnership">
+              <span class="seg-btn-title">شراكة (فريقين)</span>
+              <span class="seg-btn-desc">1 مع 3 ضد 2 مع 4</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-grid cols-2">
+          <div class="form-group">
+            <label class="form-label" for="player-name-0">لاعب 1 <span style="color:var(--accent-emerald);">(فريق أ)</span></label>
+            <input type="text" id="player-name-0" class="input" maxlength="20" placeholder="اسم اللاعب الأول">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="player-name-1">لاعب 2 <span style="color:var(--accent-brass);">(فريق ب)</span></label>
+            <input type="text" id="player-name-1" class="input" maxlength="20" placeholder="اسم اللاعب الثاني">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="player-name-2">لاعب 3 <span style="color:var(--accent-emerald);">(فريق أ)</span></label>
+            <input type="text" id="player-name-2" class="input" maxlength="20" placeholder="اسم اللاعب الثالث">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="player-name-3">لاعب 4 <span style="color:var(--accent-brass);">(فريق ب)</span></label>
+            <input type="text" id="player-name-3" class="input" maxlength="20" placeholder="اسم اللاعب الرابع">
+          </div>
+        </div>
+
+        <div id="setup-team-names" class="form-grid cols-2 hidden" style="margin-top: 12px;">
+          <div class="form-group">
+            <label class="form-label" for="team-name-0">اسم الفريق أ (لاعب 1 + 3)</label>
+            <input type="text" id="team-name-0" class="input" maxlength="24" placeholder="الفريق الأول">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="team-name-1">اسم الفريق ب (لاعب 2 + 4)</label>
+            <input type="text" id="team-name-1" class="input" maxlength="24" placeholder="الفريق الثاني">
+          </div>
+        </div>
+
+        <div class="form-group" id="setup-date-section" style="margin-top: 14px;">
+          <label class="form-label" for="setup-match-date">تاريخ المباراة</label>
+          <input type="date" id="setup-match-date" class="input">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="modal-match-setup">إلغاء</button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-setup">بدء المباراة</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: RECORD / EDIT ROUND -->
+  <div id="modal-round" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="round-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="round-modal-title">تسجيل جولة</h2>
+          <div class="section-subtitle" id="round-modal-sub">مملكة اللاعب</div>
+        </div>
+        <button class="icon-btn" data-close-modal="modal-round" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body" id="round-modal-body"></div>
+      <div class="modal-footer">
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-danger btn-sm hidden" id="btn-delete-round">حذف</button>
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-round">إلغاء</button>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-save-round">حفظ وإرسال إشعار</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: NOTIFICATIONS FEED -->
+  <div id="modal-notifications" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="notif-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title" id="notif-modal-title">سجل الإشعارات والتحديثات</h2>
+        <button class="icon-btn" data-close-modal="modal-notifications" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body" id="notifications-feed-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-notif-feed">مسح السجل</button>
+        <button type="button" class="btn btn-primary btn-sm" data-close-modal="modal-notifications">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: HISTORY DETAIL VIEW -->
+  <div id="modal-history-detail" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="history-detail-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title" id="history-detail-title">تفاصيل المباراة</h2>
+        <button class="icon-btn" data-close-modal="modal-history-detail" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body" id="history-detail-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-history-detail-share">نسخ ملخص النتيجة</button>
+        <button type="button" class="btn btn-primary btn-sm" data-close-modal="modal-history-detail">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- External Libraries (CDN, Free, Static-Host Friendly) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <!-- App Config & Modules -->
+  <script src="firebase-config.js"></script>
+  <script src="js/scoring.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

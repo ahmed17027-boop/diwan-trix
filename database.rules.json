@@ -1,0 +1,23 @@
+{
+  "rules": {
+    "rooms": {
+      "$roomId": {
+        ".read": "$roomId.matches(/^[A-Z0-9]{4,12}$/)",
+        ".write": "$roomId.matches(/^[A-Z0-9]{4,12}$/)",
+        "state": {
+          ".validate": "newData.hasChildren(['id', 'mode', 'playStyle', 'players'])"
+        },
+        "events": {
+          "$eventId": {
+            ".validate": "newData.hasChildren(['title', 'ts'])"
+          }
+        },
+        "presence": {
+          "$deviceId": {
+            ".validate": "newData.hasChildren(['name', 'lastSeen'])"
+          }
+        }
+      }
+    }
+  }
+}

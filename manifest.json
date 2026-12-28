@@ -1,0 +1,27 @@
+{
+  "name": "ديوان التركس — حاسبة كمبلكس وبالطلبة",
+  "short_name": "ديوان التركس",
+  "description": "تطبيق مجاني لتسجيل نتائج تركس كمبلكس وبالطلبة مع حفظ النتائج بتاريخ اليوم ومزامنة فورية وإشعارات.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f0e6",
+  "theme_color": "#14533c",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
